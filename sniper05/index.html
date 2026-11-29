@@ -27,6 +27,20 @@
     background: #e3b84a; color: #15171b; cursor: pointer; }
   .tasto.chiaro { background: #1b1e24; color: #f1f1ee; border: 1px solid #2c3038; }
   #esito { min-height: 1.4em; color: #e3b84a; font-weight: 600; }
+  /* 29/11/2026: barretta della vista amici e domanda prima di sostituire il collegamento */
+  #barra { position: fixed; left: 0; right: 0; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; height: 34px; padding: env(safe-area-inset-top) 12px 0; background: #1b1e24; border-bottom: 1px solid #2c3038;
+    font-size: 13px; color: #b4b7bf; }
+  #barra button { appearance: none; border: 0; background: transparent; color: #e3b84a; font: inherit; font-weight: 700;
+    padding: 6px 0; cursor: pointer; }
+  body.con-barra #app { top: calc(35px + env(safe-area-inset-top)); height: auto; bottom: 0; }
+  #domanda { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 24px 16px; box-sizing: border-box; text-align: center; }
+  #domanda img { width: 88px; height: 88px; border-radius: 20px; }
+  #domanda h1 { margin: 0; font-size: 22px; }
+  #domanda h1 b { color: #e3b84a; }
+  #domanda p { margin: 0; max-width: 420px; color: #b4b7bf; }
+  #domanda .tasto { width: 100%; max-width: 420px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -34,17 +48,27 @@
 <!-- Sniper 0,5: questa pagina e' pubblica ma non contiene niente di privato. L'indirizzo dell'app web e la chiave arrivano
      una volta sola dal link di attivazione (la parte dopo il #, che il browser non manda a nessun server) oppure dal codice
      incollato qui sotto, e restano solo su questo telefono. Senza attivazione mostra solo il riquadro per collegarsi. -->
+<div id="barra" hidden><span>👁 Vista amici</span><button type="button" id="cambia">Cambia collegamento</button></div>
 <div id="fermo" hidden>
   <img src="icona-192.png" alt="">
   <h1>Sniper <b>0,5</b></h1>
-  <p>Questo telefono non è ancora collegato. Apri il <b>link di attivazione</b> che hai ricevuto, oppure incolla qui sotto
+  <p id="spiega">Questo telefono non è ancora collegato. Apri il <b>link di attivazione</b> che hai ricevuto, oppure incolla qui sotto
     il codice o il link.</p>
   <form id="modulo" autocomplete="off">
     <textarea id="codice" placeholder="Tieni premuto qui e scegli Incolla" spellcheck="false" autocapitalize="off"></textarea>
     <button class="tasto" type="submit">Collega</button>
     <button class="tasto chiaro" type="button" id="incolla" hidden>Incolla dagli appunti</button>
+    <button class="tasto chiaro" type="button" id="annulla" hidden>Annulla</button>
   </form>
   <div id="esito" role="status"></div>
+</div>
+<div id="domanda" hidden>
+  <img src="icona-192.png" alt="">
+  <h1>Sniper <b>0,5</b></h1>
+  <p>Questo è un <b>link per gli amici</b> (sola lettura). Su questo telefono c'è già un collegamento completo:
+    vuoi sostituirlo con quello degli amici?</p>
+  <button class="tasto" type="button" id="tieni">No, tieni quello completo</button>
+  <button class="tasto chiaro" type="button" id="sostituisci">Sì, passa alla vista amici</button>
 </div>
 <script>
 (function () {
@@ -56,11 +80,13 @@
   var CORTA = /(?:^|#|\s)([a-km-np-z2-9]{10})(?=\s|$)/;
   // va bene anche il link lungo del sito (pulsante «APRI IL SITO»): .../macros/s/<id>/exec?chiave=<chiave>...
   var LUNGO = /\/s\/(AKfyc[\w-]{20,})\/exec\?(?:[^#\s]*&)?chiave=([0-9a-f]{32})/;
+  var $ = function (id) { return document.getElementById(id); };
   function trova(t) {
     t = String(t || '').trim().replace(/&amp;/g, '&');
     var c = CORTA.exec(t);
     return FORMA.exec(t) || LUNGO.exec(t) || (c ? [c[0], APP_ID, c[1]] : null);
   }
+  function amici(m) { return !!m && m[2].length === 10; }  // chiave degli amici: 10 lettere; quella completa: 32 cifre
 
   function leggi() { try { return localStorage.getItem(NOME) || ''; } catch (e) { return ''; } }
   function salva(v) {
@@ -68,43 +94,78 @@
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     return leggi() === v;
   }
+  function mostra(id) { ['fermo', 'domanda'].forEach(function (x) { $(x).hidden = x !== id; }); }
+  function togliApp() {
+    var f = $('app'); if (f) f.parentNode.removeChild(f);
+    $('barra').hidden = true; document.body.classList.remove('con-barra');
+  }
   function apri(m) {
-    document.getElementById('fermo').hidden = true;
+    mostra(null); togliApp();
     var f = document.createElement('iframe');
     f.id = 'app'; f.title = 'Sniper 0,5'; f.referrerPolicy = 'no-referrer';
     f.src = 'https://script.google.com/macros/s/' + m[1] + '/exec?chiave=' + m[2] + '&sito=1&app=1';
     document.body.appendChild(f);
+    // 29/11/2026 (Ema aveva aperto per sbaglio il link degli amici e l'app restava in sola lettura): nella vista amici una
+    // barretta in alto permette di ricollegare questo telefono incollando il proprio codice
+    if (amici(m)) { $('barra').hidden = false; document.body.classList.add('con-barra'); }
+  }
+  function chiediCodice(annullabile) {
+    togliApp();
+    $('spiega').innerHTML = annullabile
+      ? 'Incolla qui sotto il <b>codice</b> o il <b>link</b> del collegamento che vuoi usare su questo telefono.'
+      : 'Questo telefono non è ancora collegato. Apri il <b>link di attivazione</b> che hai ricevuto, oppure incolla qui sotto il codice o il link.';
+    $('codice').value = ''; $('esito').textContent = ''; $('annulla').hidden = !annullabile;
+    mostra('fermo');
   }
   function collega(testo) {
     var m = trova(testo);
-    var esito = document.getElementById('esito');
     var inizio = String(testo || '').trim().slice(0, 12);
-    if (!m) { esito.textContent = inizio ? 'Codice non valido: hai incollato un testo che inizia con «' + inizio + '…».'
-      : 'La casella è vuota: tieni premuto nella casella e scegli Incolla.'; return; }
-    var ok = salva(m[1] + '.' + m[2]);
-    if (!ok) esito.textContent = 'Collegato solo per adesso: questo telefono non lascia salvare il codice.';
+    if (!m) {
+      $('esito').textContent = inizio ? 'Codice non valido: hai incollato un testo che inizia con «' + inizio + '…».'
+        : 'La casella è vuota: tieni premuto nella casella e scegli Incolla.';
+      return;
+    }
+    if (!salva(m[1] + '.' + m[2])) $('esito').textContent = 'Collegato solo per adesso: questo telefono non lascia salvare il codice.';
     apri(m);
   }
+  // arriva un link (all'apertura o con l'indirizzo cambiato nella stessa scheda): un link degli amici non sostituisce senza
+  // chiedere un collegamento completo gia' salvato (29/11/2026)
+  function arriva(m) {
+    var salvato = FORMA.exec(leggi());
+    if (amici(m) && salvato && !amici(salvato)) {
+      togliApp(); mostra('domanda');
+      $('tieni').onclick = function () { apri(salvato); };
+      $('sostituisci').onclick = function () { salva(m[1] + '.' + m[2]); apri(m); };
+      return;
+    }
+    salva(m[1] + '.' + m[2]);
+    apri(m);
+  }
+  function dallIndirizzo() {
+    var h = '';
+    try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+    if (location.hash) history.replaceState(null, '', location.pathname);  // il codice non resta nella barra ne' nella cronologia
+    return trova(h);
+  }
 
-  var h = '';
-  try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
-  if (location.hash) history.replaceState(null, '', location.pathname);  // il codice non resta nella barra ne' nella cronologia
-  var m = trova(h);
-  if (m) { salva(m[1] + '.' + m[2]); return apri(m); }
-  m = FORMA.exec(leggi());
-  if (m) return apri(m);
-
-  document.getElementById('fermo').hidden = false;
-  document.getElementById('modulo').addEventListener('submit', function (e) {
-    e.preventDefault(); collega(document.getElementById('codice').value);
-  });
+  $('modulo').addEventListener('submit', function (e) { e.preventDefault(); collega($('codice').value); });
   if (navigator.clipboard && navigator.clipboard.readText) {
-    var b = document.getElementById('incolla'); b.hidden = false;
-    b.addEventListener('click', function () {
-      navigator.clipboard.readText().then(function (t) { document.getElementById('codice').value = t; collega(t); })
-        .catch(function () { document.getElementById('esito').textContent = 'Tieni premuto nel riquadro e scegli Incolla.'; });
+    $('incolla').hidden = false;
+    $('incolla').addEventListener('click', function () {
+      navigator.clipboard.readText().then(function (t) { $('codice').value = t; collega(t); })
+        .catch(function () { $('esito').textContent = 'Tieni premuto nel riquadro e scegli Incolla.'; });
     });
   }
+  $('annulla').addEventListener('click', function () { var s = FORMA.exec(leggi()); if (s) apri(s); else chiediCodice(false); });
+  $('cambia').addEventListener('click', function () { chiediCodice(true); });
+  // 29/11/2026: un link incollato nella stessa scheda cambia solo la parte dopo il # e la pagina non si ricarica
+  window.addEventListener('hashchange', function () { var m = dallIndirizzo(); if (m) arriva(m); });
+
+  var m = dallIndirizzo();
+  if (m) return arriva(m);
+  m = FORMA.exec(leggi());
+  if (m) return apri(m);
+  chiediCodice(false);
 })();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
