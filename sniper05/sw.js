@@ -1,6 +1,6 @@
 // Sniper 0,5: serve solo a rendere la pagina un'app installabile. Prende sempre i file nuovi dalla rete; senza rete usa
 // l'ultima copia. Non tocca la pagina del foglio (script.google.com), che passa sempre dalla rete.
-const CASSA = 'sniper05-v3';
+const CASSA = 'sniper05-v4';
 const FILE = ['./', 'index.html', 'manifest.webmanifest', 'icona-192.png', 'icona-512.png', 'icona-maskable-512.png'];
 
 self.addEventListener('install', e => {

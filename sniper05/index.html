@@ -33,7 +33,8 @@
     font-size: 13px; color: #b4b7bf; }
   #barra button { appearance: none; border: 0; background: transparent; color: #e3b84a; font: inherit; font-weight: 700;
     padding: 6px 0; cursor: pointer; }
-  body.con-barra #app { top: calc(35px + env(safe-area-inset-top)); height: auto; bottom: 0; }
+  /* 30/11/2026: altezza esplicita (con height: auto un iframe resta alto 150 px: la vista amici sembrava vuota) */
+  body.con-barra #app { top: calc(35px + env(safe-area-inset-top)); height: calc(100% - 35px - env(safe-area-inset-top)); bottom: auto; }
   #domanda { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 14px; padding: 24px 16px; box-sizing: border-box; text-align: center; }
   #domanda img { width: 88px; height: 88px; border-radius: 20px; }
